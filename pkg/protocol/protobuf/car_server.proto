@@ -38,6 +38,7 @@ message VehicleAction {
         MediaPreviousFavorite mediaPreviousFavorite = 18;
         MediaNextTrack mediaNextTrack = 19;
         MediaPreviousTrack mediaPreviousTrack = 20;
+        NavigationRequest navigationRequest = 21;
         GetNearbyChargingSites getNearbyChargingSites = 23;
         VehicleControlCancelSoftwareUpdateAction vehicleControlCancelSoftwareUpdateAction = 25;
         VehicleControlFlashLightsAction vehicleControlFlashLightsAction = 26;
@@ -51,6 +52,7 @@ message VehicleAction {
         VehicleControlWindowAction vehicleControlWindowAction = 34;
         HvacBioweaponModeAction hvacBioweaponModeAction = 35;
         HvacSeatHeaterActions hvacSeatHeaterActions = 36;
+        NavigationGpsRequest navigationGpsRequest = 53;
         ScheduledChargingAction scheduledChargingAction = 41;
         ScheduledDepartureAction scheduledDepartureAction = 42;
         SetChargingAmpsAction setChargingAmpsAction = 43;
@@ -62,6 +64,7 @@ message VehicleAction {
         SetVehicleNameAction setVehicleNameAction = 54;
         ChargePortDoorClose chargePortDoorClose = 61;
         ChargePortDoorOpen chargePortDoorOpen = 62;
+        BoomboxAction boomboxAction = 64;
         VehicleState.GuestMode guestModeAction = 65;
         SetCopTempAction setCopTempAction = 66;
         EraseUserDataAction eraseUserDataAction = 72;
@@ -69,10 +72,12 @@ message VehicleAction {
         VehicleControlResetPinToDriveAction vehicleControlResetPinToDriveAction = 78;
         DrivingClearSpeedLimitPinAdminAction drivingClearSpeedLimitPinAdminAction = 79;
         VehicleControlResetPinToDriveAdminAction vehicleControlResetPinToDriveAdminAction = 89;
+        NavigationWaypointsRequest navigationWaypointsRequest = 90;
         ChargeSchedule addChargeScheduleAction = 97;
         RemoveChargeScheduleAction removeChargeScheduleAction = 98;
         PreconditionSchedule addPreconditionScheduleAction = 99;
         RemovePreconditionScheduleAction removePreconditionScheduleAction = 100;
+        NavigationGpsDestinationRequest navigationGpsDestinationRequest = 106;
         BatchRemovePreconditionSchedulesAction batchRemovePreconditionSchedulesAction = 107;
         BatchRemoveChargeSchedulesAction batchRemoveChargeSchedulesAction = 108;
         SetLowPowerModeAction setLowPowerModeAction = 130;
@@ -513,4 +518,57 @@ message SetLowPowerModeAction {
 
 message SetKeepAccessoryPowerModeAction {
     bool keep_accessory_power_mode = 1;
+}
+
+// ── Navigation + Boombox ──────────────────────────────────────────────
+//
+// These actions exist on the wire and are accepted by current Tesla
+// firmware over BLE; the messages were missing from the SDK's car_server.proto.
+// Field numbers verified against the python-tesla-fleet-api descriptor:
+//   https://github.com/Teslemetry/python-tesla-fleet-api/blob/main/
+//   tesla_fleet_api/tesla/vehicle/proto/car_server_pb2.py
+// PR #443 to this repo adds NavigationWaypointsRequest at slot 90 — same
+// number we use here. The other four are not in any upstream PR yet.
+
+message NavigationRequest {
+    string destination = 1;
+    int32 order = 2;
+}
+
+message NavigationGpsRequest {
+    enum RemoteNavTripOrder {
+        REMOTE_NAV_TRIP_ORDER_UNKNOWN = 0;
+        REMOTE_NAV_TRIP_ORDER_REPLACE = 1;
+        REMOTE_NAV_TRIP_ORDER_PREPEND = 2;
+        REMOTE_NAV_TRIP_ORDER_APPEND  = 3;
+    }
+    double lat = 1;
+    double lon = 2;
+    RemoteNavTripOrder order = 3;
+}
+
+message NavigationWaypointsRequest {
+    message TripPlanOptions {
+        int32 destination_start_soe = 1;
+        int32 destination_arrival_soe = 2;
+    }
+    string waypoints = 1;
+    TripPlanOptions trip_plan_options = 2;
+}
+
+message NavigationGpsDestinationRequest {
+    enum RemoteNavTripOrder {
+        REMOTE_NAV_TRIP_ORDER_UNKNOWN = 0;
+        REMOTE_NAV_TRIP_ORDER_REPLACE = 1;
+        REMOTE_NAV_TRIP_ORDER_PREPEND = 2;
+        REMOTE_NAV_TRIP_ORDER_APPEND  = 3;
+    }
+    double lat = 1;
+    double lon = 2;
+    string destination = 3;
+    RemoteNavTripOrder order = 4;
+}
+
+message BoomboxAction {
+    uint32 sound = 1;
 }
