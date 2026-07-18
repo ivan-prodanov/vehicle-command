@@ -35,11 +35,35 @@ var scanParams = cmd.LESetScanParameters{
 	ScanningFilterPolicy: 2,    // Basic filtered
 }
 
+// connParams overrides go-ble's default LECreateConnection parameters
+// (linux/hci/params.go): a 7.5ms connection interval and — critically — a
+// 720ms Supervision Timeout. That 720ms is far too aggressive for the Tesla
+// VCSEC link: a sub-second RF / radio-nap gap in packets tears the connection
+// down, which surfaced as the phone↔car (via the Pi forwarder) session dropping
+// every ~30-45s (a write failing with "closed pipe" → exchange 502 → reconnect).
+// A ~5s Supervision Timeout plus a relaxed 30-50ms interval let the link ride
+// out those gaps. go-ble's Dial() fills in PeerAddress/PeerAddressType from the
+// scan target at connect time (linux/hci/gap.go), so leaving them zero is fine;
+// the initiator scan interval/window stay at the go-ble default.
+var connParams = cmd.LECreateConnection{
+	LEScanInterval:        0x0004, // go-ble default (initiator scan)
+	LEScanWindow:          0x0004, // go-ble default
+	InitiatorFilterPolicy: 0x00,   // do not use white list
+	OwnAddressType:        0x00,   // public
+	ConnIntervalMin:       0x0018, // 30ms  (24 * 1.25ms) — was 0x0006 = 7.5ms
+	ConnIntervalMax:       0x0028, // 50ms  (40 * 1.25ms)
+	ConnLatency:           0x0000, // no slave latency
+	SupervisionTimeout:    0x01F4, // 5000ms (500 * 10ms) — was 0x0048 = 720ms
+	MinimumCELength:       0x0000,
+	MaximumCELength:       0x0000,
+}
+
 func newAdapter(id *string) (ble.Device, error) {
 	opts := []ble.Option{
 		ble.OptDialerTimeout(bleTimeout),
 		ble.OptListenerTimeout(bleTimeout),
 		ble.OptScanParams(scanParams),
+		ble.OptConnParams(connParams),
 	}
 	if id != nil && *id != "" {
 		if !strings.HasPrefix(*id, "hci") {
